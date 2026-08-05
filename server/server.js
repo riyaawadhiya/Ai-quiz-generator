@@ -7,10 +7,10 @@ import express from "express";
 import cors from "cors";
 import morgan from "morgan";
 
-import { connectDB } from "./config/db.js";
-import quizRoutes from "./routes/quiz.routes.js";
-import resultRoutes from "./routes/result.routes.js";
-import { errorHandler, notFound } from "./middleware/error.middleware.js";
+import { connectDB } from "./src/config/db.js";
+import quizRoutes from "./src/routes/quiz.routes.js";
+import resultRoutes from "./src/routes/result.routes.js";
+import { errorHandler, notFound } from "./src/middleware/error.middleware.js";
 
 const app = express();
 const PORT = process.env.PORT || 5000;

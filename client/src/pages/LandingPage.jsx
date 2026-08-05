@@ -4,7 +4,8 @@ import { useQuiz } from "../context/QuizContext";
 import { generateQuiz, generateQuizFromFile } from "../services/quizService";
 import Loader from "../components/Loader";
 
-const ACCEPTED_TYPES = [".pdf",
+const ACCEPTED_TYPES = [
+  ".pdf",
   ".doc",
   ".docx",
   ".xls",
@@ -13,7 +14,8 @@ const ACCEPTED_TYPES = [".pdf",
   ".md",
   ".csv",
   ".html",
-  ".json"]
+  ".json",
+];
 
 const LandingPage = () => {
   const navigate = useNavigate();
@@ -26,7 +28,6 @@ const LandingPage = () => {
 
   // Upload tab state
   const [uploadFile, setUploadFile] = useState(null);
-  const [uploadContent, setUploadContent] = useState("");
   const [uploadDifficulty, setUploadDifficulty] = useState("Medium");
   const [uploadCount, setUploadCount] = useState(5);
   const [isDragging, setIsDragging] = useState(false);
@@ -39,28 +40,20 @@ const LandingPage = () => {
 
   const fileInputRef = useRef(null);
 
-  const readFileAsText = (file) =>
-    new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = (e) => resolve(e.target.result);
-      reader.onerror = () => reject(new Error("Failed to read file"));
-      reader.readAsText(file);
-    });
-
-const handleFileSelect = (file) => {
-  if (!file) return;
-  const ext = "." + file.name.split(".").pop().toLowerCase();
-  if (!ACCEPTED_TYPES.includes(ext)) {
-    setError(`Unsupported file type. Please upload: ${ACCEPTED_TYPES.join(", ")}`);
-    return;
-  }
-  if (file.size > 10 * 1024 * 1024) {
-    setError("File too large. Maximum allowed size is 10MB.");
-    return;
-  }
-  setUploadFile(file);
-  setError("");
-};
+  const handleFileSelect = (file) => {
+    if (!file) return;
+    const ext = "." + file.name.split(".").pop().toLowerCase();
+    if (!ACCEPTED_TYPES.includes(ext)) {
+      setError(`Unsupported file type. Please upload: ${ACCEPTED_TYPES.join(", ")}`);
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      setError("File too large. Maximum allowed size is 10MB.");
+      return;
+    }
+    setUploadFile(file);
+    setError("");
+  };
 
   const handleFileDrop = (e) => {
     e.preventDefault();
@@ -94,39 +87,34 @@ const handleFileSelect = (file) => {
   };
 
   const handleUploadGenerate = async (e) => {
-  e.preventDefault();
-  setError("");
-  if (!uploadFile) {
-    setError("Please upload a file first.");
-    return;
-  }
-  try {
-    setLoaderMsg("Extracting and analyzing your document...");
-    setLoading(true);
-    resetQuiz();
+    e.preventDefault();
+    setError("");
+    if (!uploadFile) {
+      setError("Please upload a file first.");
+      return;
+    }
+    try {
+      setLoaderMsg("Extracting and analyzing your document...");
+      setLoading(true);
+      resetQuiz();
 
-    const formData = new FormData();
-    formData.append("file", uploadFile);
-    formData.append("difficulty", uploadDifficulty);
-    formData.append("count", Number(uploadCount));
+      const data = await generateQuizFromFile({
+        file: uploadFile,
+        difficulty: uploadDifficulty,
+        count: Number(uploadCount),
+      });
 
-const data = await generateQuizFromFile({
-  file: uploadFile,
-  difficulty: uploadDifficulty,
-  count: Number(uploadCount),
-});
-
-const quiz = data?.data || data?.quiz || data;
-    setQuizConfig({ topic: quiz.topic, difficulty: uploadDifficulty, count: Number(uploadCount) });
-    setQuizData(quiz);
-    setUserAnswers(new Array(quiz.questions.length).fill(null));
-    navigate("/quiz");
-  } catch (err) {
-    setError(err?.message || "Failed to generate quiz from file. Try again.");
-  } finally {
-    setLoading(false);
-  }
-};
+      const quiz = data?.data || data?.quiz || data;
+      setQuizConfig({ topic: quiz.topic, difficulty: uploadDifficulty, count: Number(uploadCount) });
+      setQuizData(quiz);
+      setUserAnswers(new Array(quiz.questions.length).fill(null));
+      navigate("/quiz");
+    } catch (err) {
+      setError(err?.message || "Failed to generate quiz from file. Try again.");
+    } finally {
+      setLoading(false);
+    }
+  };
 
   if (loading) return <Loader message={loaderMsg} />;
 
@@ -309,7 +297,7 @@ const quiz = data?.data || data?.quiz || data;
 
             <button
               type="submit"
-              disabled={loading || !uploadContent}
+              disabled={loading || !uploadFile}
               className="btn-primary w-full text-lg"
             >
               📄 Generate from Document

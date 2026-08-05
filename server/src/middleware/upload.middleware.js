@@ -13,8 +13,6 @@ const ALLOWED_EXT = [
   ".json",
 ];
 
-// Keep this well under MongoDB's 16MB/document BSON limit, since Document.model.js
-// optionally stores the raw file buffer alongside the extracted text.
 const MAX_SIZE_MB = 10;
 
 const uploadMiddleware = multer({
@@ -29,8 +27,6 @@ const uploadMiddleware = multer({
   },
 }).single("file");
 
-// Wrapped so multer errors (bad type, too large) return clean JSON instead of
-// crashing or bubbling up as an unhandled error.
 export const handleUpload = (req, res, next) => {
   uploadMiddleware(req, res, (err) => {
     if (err) {

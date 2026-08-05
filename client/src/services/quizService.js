@@ -6,12 +6,17 @@ export const generateQuiz = async ({ topic, difficulty, count }) => {
   return response.data;
 };
 
-// Generate quiz from uploaded file text
-export const generateQuizFromFile = async ({ content, difficulty, count }) => {
-  const response = await api.post("/quiz/generate-from-file", {
-    content,
-    difficulty,
-    count,
+// Generate quiz from an uploaded file (raw file sent as multipart/form-data,
+// so the backend can parse PDF/DOCX/XLSX properly instead of receiving
+// garbled client-side text).
+export const generateQuizFromFile = async ({ file, difficulty, count }) => {
+  const formData = new FormData();
+  formData.append("file", file);
+  formData.append("difficulty", difficulty);
+  formData.append("count", count);
+
+  const response = await api.post("/quiz/generate-from-file", formData, {
+    headers: { "Content-Type": "multipart/form-data" },
   });
   return response.data;
 };

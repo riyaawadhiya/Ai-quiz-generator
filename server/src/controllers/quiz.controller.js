@@ -3,6 +3,8 @@ import {
   generateQuizFromTopic,
   generateQuizFromDocument,
 } from "../services/gemini.service.js";
+import { extractTextFromFile, getExtension } from "../utils/fileParser.js";
+import { validateExtractedContent } from "../utils/contentValidator.js";
 
 const ALLOWED_DIFFICULTIES = ["Easy", "Medium", "Hard"];
 const MIN_COUNT = 1;
@@ -48,33 +50,57 @@ export const generateQuiz = async (req, res, next) => {
 };
 
 // POST /api/quiz/generate-from-file
+// Expects multipart/form-data with a "file" field (see upload.middleware.js),
+// plus "difficulty" and "count" text fields.
 export const generateQuizFromFile = async (req, res, next) => {
   try {
-    const { content, difficulty, count } = req.body;
-
-    if (!content || !content.trim()) {
-      return res
-        .status(400)
-        .json({ success: false, message: "Document content is required" });
+    if (!req.file) {
+      return res.status(400).json({ success: false, message: "No file uploaded" });
     }
 
+    const { difficulty, count } = req.body;
     const safeDifficulty = sanitizeDifficulty(difficulty);
     const safeCount = sanitizeCount(count);
 
-    const { topic, questions } = await generateQuizFromDocument({
-      sourceText: content,
+    // 1. Extract raw text from the uploaded file's buffer (pdf/docx/xlsx/etc.)
+    let extractedText;
+    try {
+      extractedText = await extractTextFromFile(req.file.buffer, req.file.originalname);
+    } catch (parseErr) {
+      return res.status(422).json({
+        success: false,
+        message: `Could not extract text from this file: ${parseErr.message}`,
+      });
+    }
+
+    // 2. Reject empty / near-empty / garbage extractions before calling Gemini
+    const check = validateExtractedContent(extractedText);
+    if (!check.valid) {
+      return res.status(422).json({ success: false, message: check.reason });
+    }
+
+    // 3. Generate the quiz from the real extracted content
+    const { topic, description, questions, truncated } = await generateQuizFromDocument({
+      sourceText: extractedText,
       difficulty: safeDifficulty,
       count: safeCount,
     });
 
+    // 4. Persist only the generated quiz — never the raw file buffer or extracted text
     const quiz = await Quiz.create({
       topic,
+      description,
       difficulty: safeDifficulty,
       source: "file",
+      sourceFileType: getExtension(req.file.originalname),
       questions,
     });
 
-    res.status(201).json({ success: true, data: quiz });
+    res.status(201).json({
+      success: true,
+      data: quiz,
+      meta: { truncated }, // lets the frontend optionally warn "only the first N chars were used"
+    });
   } catch (err) {
     next(err);
   }
